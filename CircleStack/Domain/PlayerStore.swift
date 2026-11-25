@@ -17,17 +17,56 @@ final class PlayerStore: ObservableObject {
     static let shared = PlayerStore()
 
     private let defaults = UserDefaults.standard
+    private let cloudStore = NSUbiquitousKeyValueStore.default
+    private var cancellables = Set<AnyCancellable>()
 
     // MARK: - Profile (every field optional by design)
 
-    @Published var firstName: String { didSet { defaults.set(firstName, forKey: Key.firstName); updateDisplayName() } }
-    @Published var lastName: String { didSet { defaults.set(lastName, forKey: Key.lastName); updateDisplayName() } }
-    @Published var displayName: String { didSet { defaults.set(displayName, forKey: Key.name) } }
-    @Published var email: String { didSet { defaults.set(email, forKey: Key.email) } }
+    @Published var firstName: String {
+        didSet {
+            defaults.set(firstName, forKey: Key.firstName)
+            cloudStore.set(firstName, forKey: Key.firstName)
+            updateDisplayName()
+        }
+    }
+    @Published var lastName: String {
+        didSet {
+            defaults.set(lastName, forKey: Key.lastName)
+            cloudStore.set(lastName, forKey: Key.lastName)
+            updateDisplayName()
+        }
+    }
+    @Published var displayName: String {
+        didSet {
+            defaults.set(displayName, forKey: Key.name)
+            cloudStore.set(displayName, forKey: Key.name)
+        }
+    }
+    @Published var email: String {
+        didSet {
+            defaults.set(email, forKey: Key.email)
+            cloudStore.set(email, forKey: Key.email)
+        }
+    }
     /// 0 means "not given" — the onboarding prompt can be skipped outright.
-    @Published var age: Int { didSet { defaults.set(age, forKey: Key.age) } }
-    @Published var avatarData: Data? { didSet { defaults.set(avatarData, forKey: Key.avatar) } }
-    @Published var hasOnboarded: Bool { didSet { defaults.set(hasOnboarded, forKey: Key.onboarded) } }
+    @Published var age: Int {
+        didSet {
+            defaults.set(age, forKey: Key.age)
+            cloudStore.set(age, forKey: Key.age)
+        }
+    }
+    @Published var avatarData: Data? {
+        didSet {
+            defaults.set(avatarData, forKey: Key.avatar)
+            cloudStore.set(avatarData, forKey: Key.avatar)
+        }
+    }
+    @Published var hasOnboarded: Bool {
+        didSet {
+            defaults.set(hasOnboarded, forKey: Key.onboarded)
+            cloudStore.set(hasOnboarded, forKey: Key.onboarded)
+        }
+    }
 
     var avatarImage: UIImage? {
         avatarData.flatMap(UIImage.init(data:))
@@ -41,10 +80,20 @@ final class PlayerStore: ObservableObject {
 
     // MARK: - Currency
 
-    @Published private(set) var coins: Int { didSet { defaults.set(coins, forKey: Key.coins) } }
+    @Published private(set) var coins: Int {
+        didSet {
+            defaults.set(coins, forKey: Key.coins)
+            cloudStore.set(coins, forKey: Key.coins)
+        }
+    }
     /// How many times the player has beaten their own record, ever. Drives the
     /// every-tenth bonus.
-    @Published private(set) var recordsBeaten: Int { didSet { defaults.set(recordsBeaten, forKey: Key.records) } }
+    @Published private(set) var recordsBeaten: Int {
+        didSet {
+            defaults.set(recordsBeaten, forKey: Key.records)
+            cloudStore.set(recordsBeaten, forKey: Key.records)
+        }
+    }
     @Published private(set) var coinAdClaimTimestamps: [Double] {
         didSet { defaults.set(coinAdClaimTimestamps, forKey: Key.coinAdClaims) }
     }
@@ -79,9 +128,17 @@ final class PlayerStore: ObservableObject {
     // MARK: - Ownership
 
     @Published private(set) var unlockedMaterialIDs: Set<String> {
-        didSet { defaults.set(Array(unlockedMaterialIDs), forKey: Key.unlocked) }
+        didSet {
+            defaults.set(Array(unlockedMaterialIDs), forKey: Key.unlocked)
+            cloudStore.set(Array(unlockedMaterialIDs), forKey: Key.unlocked)
+        }
     }
-    @Published var selectedMaterialID: String { didSet { defaults.set(selectedMaterialID, forKey: Key.material) } }
+    @Published var selectedMaterialID: String {
+        didSet {
+            defaults.set(selectedMaterialID, forKey: Key.material)
+            cloudStore.set(selectedMaterialID, forKey: Key.material)
+        }
+    }
 
     // MARK: - Difficulty
 
@@ -91,6 +148,7 @@ final class PlayerStore: ObservableObject {
     @Published var speedLevel: Int {
         didSet {
             defaults.set(speedLevel, forKey: Key.speed)
+            cloudStore.set(speedLevel, forKey: Key.speed)
             // Pull shrink up if it has fallen too far below speed
             let floor = max(1, speedLevel - 2)
             if shrinkLevel < floor {
@@ -101,6 +159,7 @@ final class PlayerStore: ObservableObject {
     @Published var shrinkLevel: Int {
         didSet {
             defaults.set(shrinkLevel, forKey: Key.shrink)
+            cloudStore.set(shrinkLevel, forKey: Key.shrink)
             // Pull speed down if it has risen too far above shrink
             let ceiling = min(5, shrinkLevel + 2)
             if speedLevel > ceiling {
@@ -112,12 +171,33 @@ final class PlayerStore: ObservableObject {
     // MARK: - Records & stats
 
     @Published private(set) var bestScores: [String: Int] {
-        didSet { defaults.set(bestScores, forKey: Key.bests) }
+        didSet {
+            defaults.set(bestScores, forKey: Key.bests)
+            cloudStore.set(bestScores, forKey: Key.bests)
+        }
     }
-    @Published private(set) var totalGames: Int { didSet { defaults.set(totalGames, forKey: Key.games) } }
-    @Published private(set) var maxCombo: Int { didSet { defaults.set(maxCombo, forKey: Key.combo) } }
-    @Published private(set) var lastScore: Int { didSet { defaults.set(lastScore, forKey: Key.last) } }
-    @Published var lastRunHue: CGFloat { didSet { defaults.set(Double(lastRunHue), forKey: Key.lastHue) } }
+    @Published private(set) var totalGames: Int {
+        didSet {
+            defaults.set(totalGames, forKey: Key.games)
+            cloudStore.set(totalGames, forKey: Key.games)
+        }
+    }
+    @Published private(set) var maxCombo: Int {
+        didSet {
+            defaults.set(maxCombo, forKey: Key.combo)
+            cloudStore.set(maxCombo, forKey: Key.combo)
+        }
+    }
+    @Published private(set) var lastScore: Int {
+        didSet {
+            defaults.set(lastScore, forKey: Key.last)
+        }
+    }
+    @Published var lastRunHue: CGFloat {
+        didSet {
+            defaults.set(Double(lastRunHue), forKey: Key.lastHue)
+        }
+    }
 
     var themeAccentColor: Color {
         if let fixed = selectedMaterial.fixedTint {
@@ -128,9 +208,10 @@ final class PlayerStore: ObservableObject {
     }
 
     private init() {
-        let fName = defaults.string(forKey: Key.firstName) ?? ""
-        let lName = defaults.string(forKey: Key.lastName) ?? ""
-        let dName = defaults.string(forKey: Key.name) ?? ""
+        // Initialise from local UserDefaults first
+        let fName = defaults.string(forKey: Key.firstName) ?? cloudStore.string(forKey: Key.firstName) ?? ""
+        let lName = defaults.string(forKey: Key.lastName) ?? cloudStore.string(forKey: Key.lastName) ?? ""
+        let dName = defaults.string(forKey: Key.name) ?? cloudStore.string(forKey: Key.name) ?? ""
 
         if fName.isEmpty && lName.isEmpty && !dName.isEmpty {
             let parts = dName.split(separator: " ", maxSplits: 1).map(String.init)
@@ -144,13 +225,18 @@ final class PlayerStore: ObservableObject {
             self.displayName = combined.isEmpty ? dName : combined
         }
 
-        email = defaults.string(forKey: Key.email) ?? ""
-        age = defaults.integer(forKey: Key.age)
-        avatarData = defaults.data(forKey: Key.avatar)
-        hasOnboarded = defaults.bool(forKey: Key.onboarded)
+        email = defaults.string(forKey: Key.email) ?? cloudStore.string(forKey: Key.email) ?? ""
+        age = defaults.integer(forKey: Key.age) != 0 ? defaults.integer(forKey: Key.age) : Int(cloudStore.longLong(forKey: Key.age))
+        avatarData = defaults.data(forKey: Key.avatar) ?? cloudStore.data(forKey: Key.avatar)
+        hasOnboarded = defaults.bool(forKey: Key.onboarded) || cloudStore.bool(forKey: Key.onboarded)
 
-        coins = defaults.integer(forKey: Key.coins)
-        recordsBeaten = defaults.integer(forKey: Key.records)
+        let localCoins = defaults.integer(forKey: Key.coins)
+        let cloudCoins = Int(cloudStore.longLong(forKey: Key.coins))
+        coins = max(localCoins, cloudCoins)
+
+        let localRecords = defaults.integer(forKey: Key.records)
+        let cloudRecords = Int(cloudStore.longLong(forKey: Key.records))
+        recordsBeaten = max(localRecords, cloudRecords)
 
         #if DEBUG
         // Reset hourly coin claim timer on every build/launch in DEBUG mode for fast testing
@@ -160,25 +246,41 @@ final class PlayerStore: ObservableObject {
         coinAdClaimTimestamps = defaults.array(forKey: Key.coinAdClaims) as? [Double] ?? []
         #endif
 
-        let stored = defaults.stringArray(forKey: Key.unlocked) ?? []
-        unlockedMaterialIDs = Set(stored).union(DiscMaterial.freeIDs)
-        selectedMaterialID = defaults.string(forKey: Key.material) ?? DiscMaterial.all[0].id
+        let localUnlocked = defaults.stringArray(forKey: Key.unlocked) ?? []
+        let cloudUnlocked = cloudStore.array(forKey: Key.unlocked) as? [String] ?? []
+        unlockedMaterialIDs = Set(localUnlocked).union(Set(cloudUnlocked)).union(DiscMaterial.freeIDs)
+
+        selectedMaterialID = defaults.string(forKey: Key.material) ?? cloudStore.string(forKey: Key.material) ?? DiscMaterial.all[0].id
 
         // Levels are 1...5 and default to the middle of each axis.
-        let storedSpeed = defaults.integer(forKey: Key.speed)
-        let storedShrink = defaults.integer(forKey: Key.shrink)
+        let storedSpeed = defaults.integer(forKey: Key.speed) != 0 ? defaults.integer(forKey: Key.speed) : Int(cloudStore.longLong(forKey: Key.speed))
+        let storedShrink = defaults.integer(forKey: Key.shrink) != 0 ? defaults.integer(forKey: Key.shrink) : Int(cloudStore.longLong(forKey: Key.shrink))
         speedLevel = storedSpeed == 0 ? 3 : storedSpeed
         shrinkLevel = storedShrink == 0 ? 3 : storedShrink
 
-        bestScores = defaults.dictionary(forKey: Key.bests) as? [String: Int] ?? [:]
-        totalGames = defaults.integer(forKey: Key.games)
-        maxCombo = defaults.integer(forKey: Key.combo)
+        let localBests = defaults.dictionary(forKey: Key.bests) as? [String: Int] ?? [:]
+        let cloudBests = cloudStore.dictionary(forKey: Key.bests) as? [String: Int] ?? [:]
+        var mergedBests = localBests
+        for (key, score) in cloudBests {
+            mergedBests[key] = max(mergedBests[key] ?? 0, score)
+        }
+        bestScores = mergedBests
+
+        let localGames = defaults.integer(forKey: Key.games)
+        let cloudGames = Int(cloudStore.longLong(forKey: Key.games))
+        totalGames = max(localGames, cloudGames)
+
+        let localCombo = defaults.integer(forKey: Key.combo)
+        let cloudCombo = Int(cloudStore.longLong(forKey: Key.combo))
+        maxCombo = max(localCombo, cloudCombo)
+
         lastScore = defaults.integer(forKey: Key.last)
         gamesSinceRecord = defaults.integer(forKey: Key.dryStreak)
         let storedHue = defaults.double(forKey: Key.lastHue)
         lastRunHue = storedHue == 0 ? 0.52 : CGFloat(storedHue)
 
         migrateLegacyHighScoreIfNeeded()
+        setupCloudSync()
     }
 
     // MARK: - Difficulty helpers
@@ -373,6 +475,7 @@ final class PlayerStore: ObservableObject {
         coins -= material.price
         unlockedMaterialIDs.insert(material.id)
         selectedMaterialID = material.id
+        cloudStore.synchronize()
         return true
     }
 
@@ -404,6 +507,124 @@ final class PlayerStore: ObservableObject {
         if displayName != combined {
             displayName = combined
         }
+    }
+
+    // MARK: - iCloud & Game Center Cloud Restore
+
+    private func setupCloudSync() {
+        NotificationCenter.default.publisher(for: NSUbiquitousKeyValueStore.didChangeExternallyNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.mergeCloudData()
+            }
+            .store(in: &cancellables)
+
+        cloudStore.synchronize()
+        syncAllToCloud()
+    }
+
+    /// Merges remote iCloud Key-Value store state into local state without losing local progress.
+    func mergeCloudData() {
+        var hasChanges = false
+
+        let cloudCoins = Int(cloudStore.longLong(forKey: Key.coins))
+        if cloudCoins > coins {
+            coins = cloudCoins
+            hasChanges = true
+        }
+
+        let cloudRecords = Int(cloudStore.longLong(forKey: Key.records))
+        if cloudRecords > recordsBeaten {
+            recordsBeaten = cloudRecords
+            hasChanges = true
+        }
+
+        let cloudUnlocked = cloudStore.array(forKey: Key.unlocked) as? [String] ?? []
+        let newUnlocked = unlockedMaterialIDs.union(Set(cloudUnlocked)).union(DiscMaterial.freeIDs)
+        if newUnlocked != unlockedMaterialIDs {
+            unlockedMaterialIDs = newUnlocked
+            hasChanges = true
+        }
+
+        let cloudBests = cloudStore.dictionary(forKey: Key.bests) as? [String: Int] ?? [:]
+        var mergedBests = bestScores
+        for (key, score) in cloudBests {
+            let current = mergedBests[key] ?? 0
+            if score > current {
+                mergedBests[key] = score
+                hasChanges = true
+            }
+        }
+        if hasChanges {
+            bestScores = mergedBests
+        }
+
+        let cloudGames = Int(cloudStore.longLong(forKey: Key.games))
+        if cloudGames > totalGames {
+            totalGames = cloudGames
+            hasChanges = true
+        }
+
+        let cloudCombo = Int(cloudStore.longLong(forKey: Key.combo))
+        if cloudCombo > maxCombo {
+            maxCombo = cloudCombo
+            hasChanges = true
+        }
+
+        if (displayName.isEmpty || displayName == "Player") {
+            if let cloudName = cloudStore.string(forKey: Key.name), !cloudName.isEmpty {
+                displayName = cloudName
+                firstName = cloudStore.string(forKey: Key.firstName) ?? ""
+                lastName = cloudStore.string(forKey: Key.lastName) ?? ""
+                hasChanges = true
+            }
+        }
+
+        if avatarData == nil, let cloudAvatar = cloudStore.data(forKey: Key.avatar) {
+            avatarData = cloudAvatar
+            hasChanges = true
+        }
+
+        if !hasOnboarded && cloudStore.bool(forKey: Key.onboarded) {
+            hasOnboarded = true
+            hasChanges = true
+        }
+
+        if hasChanges {
+            objectWillChange.send()
+            Logger.shared.i("Store", "Merged data from iCloud successfully (coins: \(coins), materials: \(unlockedMaterialIDs.count), overall best: \(overallBest))")
+        }
+    }
+
+    /// Pushes local state to iCloud to guarantee all current progress is backed up.
+    func syncAllToCloud() {
+        cloudStore.set(firstName, forKey: Key.firstName)
+        cloudStore.set(lastName, forKey: Key.lastName)
+        cloudStore.set(displayName, forKey: Key.name)
+        cloudStore.set(email, forKey: Key.email)
+        cloudStore.set(age, forKey: Key.age)
+        if let avatarData = avatarData {
+            cloudStore.set(avatarData, forKey: Key.avatar)
+        }
+        cloudStore.set(hasOnboarded, forKey: Key.onboarded)
+        cloudStore.set(coins, forKey: Key.coins)
+        cloudStore.set(recordsBeaten, forKey: Key.records)
+        cloudStore.set(Array(unlockedMaterialIDs), forKey: Key.unlocked)
+        cloudStore.set(selectedMaterialID, forKey: Key.material)
+        cloudStore.set(speedLevel, forKey: Key.speed)
+        cloudStore.set(shrinkLevel, forKey: Key.shrink)
+        cloudStore.set(bestScores, forKey: Key.bests)
+        cloudStore.set(totalGames, forKey: Key.games)
+        cloudStore.set(maxCombo, forKey: Key.combo)
+        cloudStore.synchronize()
+    }
+
+    /// Reconciles local scores when Game Center returns a valid leaderboard score.
+    /// Note: Game Center holds the aggregate `totalWeightedScore` (Master Points).
+    /// The exact breakdown of each individual level is stored and restored via iCloud KVS (`Key.bests`).
+    func reconcileFromGameCenter(globalScore: Int) {
+        guard globalScore > 0 else { return }
+        Logger.shared.i("Store", "Game Center Master Points: \(globalScore), local total weighted: \(totalWeightedScore)")
     }
 
     private enum Key {

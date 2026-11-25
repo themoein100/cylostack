@@ -25,13 +25,34 @@ class SoundManager {
     
     // User Settings
     var isMuted: Bool {
-        get { UserDefaults.standard.bool(forKey: "circle_stack_muted") }
-        set { UserDefaults.standard.set(newValue, forKey: "circle_stack_muted") }
+        get {
+            if UserDefaults.standard.object(forKey: "circle_stack_muted") != nil {
+                return UserDefaults.standard.bool(forKey: "circle_stack_muted")
+            }
+            return NSUbiquitousKeyValueStore.default.bool(forKey: "circle_stack_muted")
+        }
+        set {
+            UserDefaults.standard.set(newValue, forKey: "circle_stack_muted")
+            NSUbiquitousKeyValueStore.default.set(newValue, forKey: "circle_stack_muted")
+            NSUbiquitousKeyValueStore.default.synchronize()
+        }
     }
     
     var isHapticsEnabled: Bool {
-        get { !UserDefaults.standard.bool(forKey: "circle_stack_haptics_disabled") }
-        set { UserDefaults.standard.set(!newValue, forKey: "circle_stack_haptics_disabled") }
+        get {
+            if UserDefaults.standard.object(forKey: "circle_stack_haptics_disabled") != nil {
+                return !UserDefaults.standard.bool(forKey: "circle_stack_haptics_disabled")
+            }
+            if NSUbiquitousKeyValueStore.default.object(forKey: "circle_stack_haptics_disabled") != nil {
+                return !NSUbiquitousKeyValueStore.default.bool(forKey: "circle_stack_haptics_disabled")
+            }
+            return true
+        }
+        set {
+            UserDefaults.standard.set(!newValue, forKey: "circle_stack_haptics_disabled")
+            NSUbiquitousKeyValueStore.default.set(!newValue, forKey: "circle_stack_haptics_disabled")
+            NSUbiquitousKeyValueStore.default.synchronize()
+        }
     }
     
     private init() {
@@ -107,13 +128,21 @@ class SoundManager {
         NotificationCenter.default.removeObserver(self)
     }
 
+    /// Session activation can block for a noticeable time (it talks to the audio
+    /// daemon), so it runs on a serial background queue instead of the main thread.
+    /// Once the session is active the engine is brought back up on the main thread.
+    private let audioSessionQueue = DispatchQueue(label: "com.CyloStack.audio-session", qos: .userInitiated)
+
     func configureAudioSession() {
-        do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.ambient, options: [.mixWithOthers])
-            try session.setActive(true, options: [])
-        } catch {
-            Logger.shared.e("SoundManager", "Failed to configure ambient audio session: \(error.localizedDescription)")
+        audioSessionQueue.async { [weak self] in
+            do {
+                let session = AVAudioSession.sharedInstance()
+                try session.setCategory(.ambient, options: [.mixWithOthers])
+                try session.setActive(true, options: [])
+            } catch {
+                Logger.shared.e("SoundManager", "Failed to configure ambient audio session: \(error.localizedDescription)")
+            }
+            DispatchQueue.main.async { self?.restartEngineIfNeeded() }
         }
     }
     
