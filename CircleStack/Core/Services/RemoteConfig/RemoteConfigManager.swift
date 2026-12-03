@@ -36,6 +36,18 @@ class RemoteConfigManager: ObservableObject {
         }
     }
 
+    /// The update button opens this link, so only an App Store address is kept.
+    /// Anything else becomes empty, which falls back to the default store page.
+    private static func trustedStoreLink(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: trimmed),
+              url.scheme?.lowercased() == "https",
+              let host = url.host?.lowercased(),
+              host == "apps.apple.com" || host == "itunes.apple.com"
+        else { return "" }
+        return trimmed
+    }
+
     private init() {
         // Load cached settings instantly from local storage (0ms startup latency)
         loadCachedConfig()
@@ -62,7 +74,7 @@ class RemoteConfigManager: ObservableObject {
             self.latestVersion = cachedVersion
         }
         if let cachedAppStore = UserDefaults.standard.string(forKey: "remote_appstore_url") {
-            self.appStoreURL = cachedAppStore
+            self.appStoreURL = Self.trustedStoreLink(cachedAppStore)
         }
         if let cachedPrivacy = UserDefaults.standard.string(forKey: "remote_privacy_url") {
             self.privacyURL = cachedPrivacy
@@ -233,7 +245,7 @@ class RemoteConfigManager: ObservableObject {
                         }
 
                         let version = json["latest_version"] as? String ?? self.latestVersion
-                        let appstore = json["appstore_url"] as? String ?? self.appStoreURL
+                        let appstore = Self.trustedStoreLink(json["appstore_url"] as? String ?? self.appStoreURL)
                         let privacy = json["privacy_url"] as? String ?? self.privacyURL
 
                         self.areAdsEnabled = adsEnabled
