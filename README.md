@@ -107,16 +107,17 @@ cp CircleStack/Core/Services/RemoteConfig/Secrets.swift.template \
    CircleStack/Core/Services/RemoteConfig/Secrets.swift
 ```
 
-Fill in `Secrets.swift` with the shared key, then set the same value on the Worker:
+Fill in `Secrets.swift` with the shared key and the address of your own Worker, then set the same key on the Worker:
 
 ```bash
 cd cloudflare-worker
+cp wrangler.toml.example wrangler.toml   # then fill in your own values
 npx wrangler secret put APP_SECRET
 npx wrangler secret put BOT_TOKEN     # only if you want the Telegram panel
 npx wrangler deploy
 ```
 
-`Secrets.swift` is gitignored and never enters the repository. Point `remoteConfigURL` in [`RemoteConfigManager.swift`](CircleStack/Core/Services/RemoteConfig/RemoteConfigManager.swift) at your own Worker.
+`Secrets.swift` and `wrangler.toml` are gitignored and never enter the repository.
 
 **App Attest environments.** Debug and Release use separate entitlement files, so builds run from Xcode attest against Apple's development service and App Store builds against production — automatically, with nothing to remember at archive time. Once the app is live, set `APP_ATTEST_ALLOW_DEV = "false"` in `wrangler.toml` and redeploy so development-signed builds can no longer register.
 

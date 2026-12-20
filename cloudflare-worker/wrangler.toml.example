@@ -20,7 +20,7 @@ dead_letter_queue = "cylostack-push-dlq"
 
 [[kv_namespaces]]
 binding = "CIRCLESTACK_KV"
-id = "1663757a84224e32951815b783181fec"
+id = "YOUR_KV_NAMESPACE_ID"
 
 [vars]
 # App Attest keys minted by a build running from Xcode are stamped
@@ -35,8 +35,8 @@ APP_ATTEST_ALLOW_DEV = "true"
 APNS_TOPIC = "com.CyloStack.app"
 # These are identifiers, not credentials. The corresponding private .p8 key is
 # stored separately as the APNS_PRIVATE_KEY Worker secret.
-APNS_TEAM_ID = "HR6SBNSUB5"
-APNS_KEY_ID = "489YN8QCXK"
+APNS_TEAM_ID = "YOUR_TEAM_ID"
+APNS_KEY_ID = "YOUR_APNS_KEY_ID"
 PUBLIC_WORKER_URL = "https://your-worker.example.com"
 
 [observability]

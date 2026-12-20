@@ -19,3 +19,6 @@ cloudflare-worker/kv-backup-old-account.json
 
 # Wrangler cache at repo root
 .wrangler/
+
+# Deployment config: real names and addresses stay local
+cloudflare-worker/wrangler.toml

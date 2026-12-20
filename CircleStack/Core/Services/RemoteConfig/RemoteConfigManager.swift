@@ -29,7 +29,7 @@ class RemoteConfigManager: ObservableObject {
     // Remote Config Endpoint URL (Live Cloudflare Worker)
     var remoteConfigURL: String {
         get {
-            UserDefaults.standard.string(forKey: "remote_config_endpoint_url") ?? "https://your-worker.example.com"
+            UserDefaults.standard.string(forKey: "remote_config_endpoint_url") ?? Secrets.backendURL
         }
         set {
             UserDefaults.standard.set(newValue, forKey: "remote_config_endpoint_url")
