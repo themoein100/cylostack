@@ -67,6 +67,7 @@ class GameCenterManager: NSObject, ObservableObject {
                     self.isAuthenticated = true
                     self.authViewController = nil
                     self.syncProfileFromGameCenter()
+                    self.syncScoresFromGameCenterLeaderboard()
                     self.syncStoredScores()
                     self.flushQueuedScores()
                 }
@@ -208,6 +209,35 @@ class GameCenterManager: NSObject, ObservableObject {
 
         Logger.shared.i("GameCenter", "Syncing stored global score \(score) after authentication.")
         submitScore(score, to: Self.globalLeaderboardID)
+    }
+
+    /// Loads the local player's recorded high scores from Game Center leaderboards to ensure
+    /// reinstalls or new devices restore the player's best scores.
+    func syncScoresFromGameCenterLeaderboard() {
+        guard isAuthenticated, GKLocalPlayer.local.isAuthenticated else { return }
+
+        GKLeaderboard.loadLeaderboards(IDs: [Self.globalLeaderboardID]) { leaderboards, error in
+            if let error = error {
+                Logger.shared.e("GameCenter", "Failed to load leaderboard for player sync: \(error.localizedDescription)")
+                return
+            }
+
+            guard let leaderboard = leaderboards?.first else { return }
+
+            leaderboard.loadEntries(for: [GKLocalPlayer.local], timeScope: .allTime) { localEntry, _, error in
+                if let error = error {
+                    Logger.shared.e("GameCenter", "Failed to load player score from Game Center: \(error.localizedDescription)")
+                    return
+                }
+
+                if let score = localEntry?.score, score > 0 {
+                    DispatchQueue.main.async {
+                        PlayerStore.shared.reconcileFromGameCenter(globalScore: score)
+                        Logger.shared.i("GameCenter", "Successfully restored score \(score) from Game Center")
+                    }
+                }
+            }
+        }
     }
 
     // MARK: - Programmatic Leaderboards
