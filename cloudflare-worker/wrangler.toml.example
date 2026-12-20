@@ -26,10 +26,9 @@ id = "YOUR_KV_NAMESPACE_ID"
 # App Attest keys minted by a build running from Xcode are stamped
 # "development"; App Store and TestFlight builds are stamped "production".
 #
-# Keep this "true" while developing, or testing on your own device stops working.
-# Set it to "false" once the app is live so only real App Store installs can
-# register — then redeploy.
-APP_ATTEST_ALLOW_DEV = "true"
+# "false" lets only real App Store and TestFlight installs register. Use "true"
+# on a separate test Worker when running from Xcode.
+APP_ATTEST_ALLOW_DEV = "false"
 # Non-sensitive identifier used by APNs. Keep the Apple key material in Wrangler
 # secrets: APNS_TEAM_ID, APNS_KEY_ID, APNS_PRIVATE_KEY.
 APNS_TOPIC = "com.CyloStack.app"
@@ -38,6 +37,10 @@ APNS_TOPIC = "com.CyloStack.app"
 APNS_TEAM_ID = "YOUR_TEAM_ID"
 APNS_KEY_ID = "YOUR_APNS_KEY_ID"
 PUBLIC_WORKER_URL = "https://your-worker.example.com"
+
+# Never put these here. Set each with `npx wrangler secret put <NAME>`:
+#   APP_SECRET, BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, OWNER_TELEGRAM_ID,
+#   APNS_PRIVATE_KEY
 
 [observability]
 enabled = true

@@ -13,8 +13,12 @@ function getTelegramApi(env) {
   return `https://api.telegram.org/bot${token}`;
 }
 
-// 👑 Master Admin User ID (Moein)
-const MASTER_ADMIN_ID = 0;
+// 👑 The owner's numeric Telegram id lives in the OWNER_TELEGRAM_ID secret.
+// With the secret unset nobody is the owner, so the panel fails closed.
+function isOwnerID(env, userId) {
+  const owner = Number(env.OWNER_TELEGRAM_ID);
+  return Number.isSafeInteger(owner) && owner > 0 && Number(userId) === owner;
+}
 
 // ─── KV Helper ──────────────────────────────────────────────────────
 function getKV(env) {
@@ -136,7 +140,7 @@ async function readAdmins(env) {
 }
 
 async function isAdmin(env, userId, username) {
-  if (Number(userId) === MASTER_ADMIN_ID) return true;
+  if (isOwnerID(env, userId)) return true;
 
   const handle = normalizeUsername(username);
   if (!handle) return false;
@@ -543,7 +547,16 @@ async function countKeys(env, prefix) {
 // ════════════════════════════════════════════════════════════════════
 //  POST — Telegram Webhook with Admin Access Security
 // ════════════════════════════════════════════════════════════════════
+// Telegram echoes the secret given to setWebhook in this header. Without the check
+// anyone who knows the URL could POST a forged update carrying the owner's id.
+const WEBHOOK_SECRET_HEADER = "X-Telegram-Bot-Api-Secret-Token";
+
 async function handlePost(request, env, ctx) {
+  const secret = (env.TELEGRAM_WEBHOOK_SECRET || "").trim();
+  if (!secret || !timingSafeEqual(secret, request.headers.get(WEBHOOK_SECRET_HEADER) || "")) {
+    return new Response("Unauthorized", { status: 401 });
+  }
+
   const update = await request.json().catch(() => null);
   if (!update) return new Response("OK");
 
@@ -563,6 +576,8 @@ async function handlePost(request, env, ctx) {
   })).catch(() => {});
 
   if (!chatId || !userId) return new Response("OK");
+  // The panel is for private chats; in a group everyone would see its replies.
+  if (msg.chat.type && msg.chat.type !== "private") return new Response("OK");
 
   // 🔒 Security Barrier: Block anyone who is not the owner or an invited admin
   if (!await isAdmin(env, userId, username)) {
@@ -594,7 +609,7 @@ async function handlePost(request, env, ctx) {
   // ── Access management (owner only) ───────────────────────────────
   // Granting access is the one thing an invited admin must never be able to do,
   // otherwise the first person let in can quietly let everyone else in too.
-  const isOwner = Number(userId) === MASTER_ADMIN_ID;
+  const isOwner = isOwnerID(env, userId);
 
   if (isOwner && webAppData) {
     let selection;

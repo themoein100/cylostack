@@ -13,7 +13,7 @@
 <img src="docs/screenshots/gameplay-warm.png" width="230" alt="Gameplay — warm run" />
 <img src="docs/screenshots/settings.png" width="230" alt="Settings" />
 
-*Currently in review for the App Store.*
+*[Available on the App Store](https://apps.apple.com/us/app/cylostack/id6795510672).*
 
 </div>
 
@@ -113,13 +113,17 @@ Fill in `Secrets.swift` with the shared key and the address of your own Worker, 
 cd cloudflare-worker
 cp wrangler.toml.example wrangler.toml   # then fill in your own values
 npx wrangler secret put APP_SECRET
-npx wrangler secret put BOT_TOKEN     # only if you want the Telegram panel
+npx wrangler secret put BOT_TOKEN                 # this and the next two: only for the Telegram panel
+npx wrangler secret put TELEGRAM_WEBHOOK_SECRET   # any long random value
+npx wrangler secret put OWNER_TELEGRAM_ID         # your numeric Telegram id
 npx wrangler deploy
 ```
 
+Pass the same `TELEGRAM_WEBHOOK_SECRET` as `secret_token` when you call Telegram's `setWebhook`. The Worker refuses any update without it, so nobody can forge a message from the owner.
+
 `Secrets.swift` and `wrangler.toml` are gitignored and never enter the repository.
 
-**App Attest environments.** Debug and Release use separate entitlement files, so builds run from Xcode attest against Apple's development service and App Store builds against production — automatically, with nothing to remember at archive time. Once the app is live, set `APP_ATTEST_ALLOW_DEV = "false"` in `wrangler.toml` and redeploy so development-signed builds can no longer register.
+**App Attest environments.** Debug and Release use separate entitlement files, so builds run from Xcode attest against Apple's development service and App Store builds against production — automatically, with nothing to remember at archive time. Keep `APP_ATTEST_ALLOW_DEV = "false"` in `wrangler.toml` on the live Worker, so development-signed builds cannot register.
 
 ## Getting App Attest working in production
 
